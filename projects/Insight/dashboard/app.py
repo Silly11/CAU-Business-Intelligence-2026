@@ -313,38 +313,66 @@ def load_translations(path):
     return dict(zip(t["text"].astype(str).str.strip(), t["english"]))
 
 
+@st.cache_data
+def load_examples(path):
+    """A few friction comments for the top friction place in each language,
+    prepared offline from the stricter friction labels (method/friction.py).
+    No author, comment id or video id. This is what the online app uses,
+    because labelled.csv is not published."""
+    if not os.path.exists(path):
+        return None
+    return pd.read_csv(path, encoding="utf-8-sig").fillna({"english": ""})
+
+
 TRANSLATIONS = load_translations(
     os.path.join(HERE, "friction_translations.csv"))
-raw = load_raw(RAW)
-if raw is not None and len(fr):
+EXAMPLES = load_examples(os.path.join(HERE, "friction_examples.csv"))
+
+# Collect, for the top friction place: how concentrated its comments are in
+# one video, and some example complaints with English glosses.
+cell_n, top_share, examples, selected = 0, 0.0, [], False
+if len(fr):
     top_place = fr.iloc[0]["place"]
-    cell = raw[(raw["place"] == top_place) & (raw["lang"] == lang)]
-    if len(cell):
-        vc = cell["video_id"].value_counts()
-        share = vc.iloc[0] / len(cell)
-        if share >= 0.40:
-            st.markdown(
-                '<div class="flag"><b>Read %s with care.</b> %.0f%% of the '
-                '%s %s comments come from a single video, so this figure '
-                'reflects one viral upload more than the place itself.</div>'
-                % (top_place, share * 100, f"{len(cell):,}", label(lang)),
-                unsafe_allow_html=True)
-    ex = cell[cell["friction"] == 1]["text"].dropna().astype(str)
-    ex = [t.strip().replace("\n", " ") for t in ex if 15 < len(t.strip()) < 180]
-    if ex:
+    pre = None if EXAMPLES is None else EXAMPLES[
+        (EXAMPLES["place"] == top_place) & (EXAMPLES["lang"] == lang)]
+    if pre is not None and len(pre):
+        cell_n = int(pre["cell_comments"].iloc[0])
+        top_share = float(pre["top_video_share"].iloc[0])
+        examples = [(t, en or None) for t, en in zip(pre["text"], pre["english"])]
+        selected = True
+    else:
+        raw = load_raw(RAW)
+        if raw is not None:
+            cell = raw[(raw["place"] == top_place) & (raw["lang"] == lang)]
+            if len(cell):
+                cell_n = len(cell)
+                top_share = cell["video_id"].value_counts().iloc[0] / cell_n
+                ex = cell[cell["friction"] == 1]["text"].dropna().astype(str)
+                ex = [t.strip().replace("\n", " ") for t in ex
+                      if 15 < len(t.strip()) < 180]
+                examples = [(t, TRANSLATIONS.get(t)) for t in ex[:6]]
+
+    if cell_n and top_share >= 0.40:
+        st.markdown(
+            '<div class="flag"><b>Read %s with care.</b> %.0f%% of the '
+            '%s %s comments come from a single video, so this figure '
+            'reflects one viral upload more than the place itself.</div>'
+            % (top_place, top_share * 100, f"{cell_n:,}", label(lang)),
+            unsafe_allow_html=True)
+    if examples:
         with st.expander("What do the complaints about %s actually say?"
                          % top_place):
-            for t in ex[:6]:
+            for t, en in examples:
                 st.markdown("- %s" % t)
-                en = TRANSLATIONS.get(t)
                 if en:
                     st.markdown(
                         '<div style="margin:-.5rem 0 .6rem 1.6rem;'
                         'font-size:.82rem;color:#8A8A82">%s</div>' % en,
                         unsafe_allow_html=True)
-            st.caption("Comments the classifier marked as friction, shown "
-                       "unedited." + ("" if lang == "en" else
-                                      " English translations in grey."))
+            st.caption(("A selection of comments" if selected else "Comments")
+                       + " the classifier marked as friction, shown unedited."
+                       + ("" if lang == "en" else
+                          " English translations in grey."))
 
 st.write("")
 
