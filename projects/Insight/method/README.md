@@ -14,7 +14,7 @@ Method part of Buzz vs Intent, by 짠티마이타잉 (Method Lead).
 ## Result on the 400 hand labels
 Macro-F1 0.684 (hype 0.84, intent 0.60, friction 0.65, post-visit 0.65 by label).
 
-Stricter friction rule (`friction.py`): friction precision 0.56 → 0.65, recall 0.78 → 0.72, F1 0.651 → 0.684; macro-F1 0.684 → 0.682. The rule was tuned on errors from the same 400 labels, so the new friction score is slightly optimistic.
+Stricter friction rule (`friction.py`): friction precision 0.56 → 0.69, recall 0.78 → 0.61, F1 0.651 → 0.647; macro-F1 stays 0.68. The rule was tuned on errors from the same 400 labels, so its score is optimistic. We keep it because the friction map warns visitors, where a false warning costs more than a missed one.
 
 ## How to run (Google Colab)
 ```python
